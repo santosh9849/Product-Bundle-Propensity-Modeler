@@ -1,0 +1,35 @@
+# Node dependencies
+node_modules/
+
+# Python environments
+.venv/
+.venv-backend/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build folders
+dist/
+build/
+
+# IDE
+.vscode/
+
+
+# Large datasets - keep locally, share separately
+dataset/cleaned/orders_cleaned.csv
+dataset/cleaned/order_products_cleaned.csv
+
+# Runtime uploaded datasets
+backend/uploads/
+
+# Application logs
+backend/logs/*.log

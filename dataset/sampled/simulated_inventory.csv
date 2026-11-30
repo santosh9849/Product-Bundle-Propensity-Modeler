@@ -1,0 +1,101 @@
+Product,Warehouse,Stock,Reorder_Level,Status
+Banana,Gokak,17,40,Reorder Required
+Banana,Belgaum,117,40,Available
+Banana,Hubli,99,40,Available
+Banana,Dharwad,68,40,Available
+Banana,Bijapur,67,40,Available
+Bag of Organic Bananas,Gokak,129,40,Available
+Bag of Organic Bananas,Belgaum,17,40,Reorder Required
+Bag of Organic Bananas,Hubli,106,40,Available
+Bag of Organic Bananas,Dharwad,34,40,Reorder Required
+Bag of Organic Bananas,Bijapur,18,40,Reorder Required
+Organic Strawberries,Gokak,81,40,Available
+Organic Strawberries,Belgaum,146,40,Available
+Organic Strawberries,Hubli,111,40,Available
+Organic Strawberries,Dharwad,115,40,Available
+Organic Strawberries,Bijapur,109,40,Available
+Organic Baby Spinach,Gokak,118,40,Available
+Organic Baby Spinach,Belgaum,79,40,Available
+Organic Baby Spinach,Hubli,23,40,Reorder Required
+Organic Baby Spinach,Dharwad,126,40,Available
+Organic Baby Spinach,Bijapur,70,40,Available
+Organic Hass Avocado,Gokak,77,40,Available
+Organic Hass Avocado,Belgaum,58,40,Available
+Organic Hass Avocado,Hubli,31,40,Reorder Required
+Organic Hass Avocado,Dharwad,139,40,Available
+Organic Hass Avocado,Bijapur,118,40,Available
+Organic Avocado,Gokak,98,40,Available
+Organic Avocado,Belgaum,63,40,Available
+Organic Avocado,Hubli,124,40,Available
+Organic Avocado,Dharwad,84,40,Available
+Organic Avocado,Bijapur,69,40,Available
+Large Lemon,Gokak,70,40,Available
+Large Lemon,Belgaum,37,40,Reorder Required
+Large Lemon,Hubli,18,40,Reorder Required
+Large Lemon,Dharwad,85,40,Available
+Large Lemon,Bijapur,133,40,Available
+Organic Whole Milk,Gokak,14,40,Reorder Required
+Organic Whole Milk,Belgaum,129,40,Available
+Organic Whole Milk,Hubli,125,40,Available
+Organic Whole Milk,Dharwad,45,40,Available
+Organic Whole Milk,Bijapur,96,40,Available
+Organic Raspberries,Gokak,28,40,Reorder Required
+Organic Raspberries,Belgaum,114,40,Available
+Organic Raspberries,Hubli,106,40,Available
+Organic Raspberries,Dharwad,56,40,Available
+Organic Raspberries,Bijapur,14,40,Reorder Required
+Limes,Gokak,145,40,Available
+Limes,Belgaum,69,40,Available
+Limes,Hubli,134,40,Available
+Limes,Dharwad,103,40,Available
+Limes,Bijapur,117,40,Available
+Strawberries,Gokak,115,40,Available
+Strawberries,Belgaum,33,40,Reorder Required
+Strawberries,Hubli,57,40,Available
+Strawberries,Dharwad,72,40,Available
+Strawberries,Bijapur,77,40,Available
+Organic Yellow Onion,Gokak,11,40,Reorder Required
+Organic Yellow Onion,Belgaum,84,40,Available
+Organic Yellow Onion,Hubli,27,40,Reorder Required
+Organic Yellow Onion,Dharwad,112,40,Available
+Organic Yellow Onion,Bijapur,104,40,Available
+Organic Garlic,Gokak,138,40,Available
+Organic Garlic,Belgaum,112,40,Available
+Organic Garlic,Hubli,58,40,Available
+Organic Garlic,Dharwad,145,40,Available
+Organic Garlic,Bijapur,64,40,Available
+Organic Zucchini,Gokak,52,40,Available
+Organic Zucchini,Belgaum,136,40,Available
+Organic Zucchini,Hubli,58,40,Available
+Organic Zucchini,Dharwad,16,40,Reorder Required
+Organic Zucchini,Bijapur,73,40,Available
+Organic Blueberries,Gokak,120,40,Available
+Organic Blueberries,Belgaum,32,40,Reorder Required
+Organic Blueberries,Hubli,72,40,Available
+Organic Blueberries,Dharwad,23,40,Reorder Required
+Organic Blueberries,Bijapur,104,40,Available
+Apple Honeycrisp Organic,Gokak,73,40,Available
+Apple Honeycrisp Organic,Belgaum,52,40,Available
+Apple Honeycrisp Organic,Hubli,37,40,Reorder Required
+Apple Honeycrisp Organic,Dharwad,86,40,Available
+Apple Honeycrisp Organic,Bijapur,102,40,Available
+Cucumber Kirby,Gokak,141,40,Available
+Cucumber Kirby,Belgaum,68,40,Available
+Cucumber Kirby,Hubli,28,40,Reorder Required
+Cucumber Kirby,Dharwad,125,40,Available
+Cucumber Kirby,Bijapur,96,40,Available
+Organic Lemon,Gokak,106,40,Available
+Organic Lemon,Belgaum,19,40,Reorder Required
+Organic Lemon,Hubli,50,40,Available
+Organic Lemon,Dharwad,116,40,Available
+Organic Lemon,Bijapur,125,40,Available
+Organic Fuji Apple,Gokak,68,40,Available
+Organic Fuji Apple,Belgaum,121,40,Available
+Organic Fuji Apple,Hubli,127,40,Available
+Organic Fuji Apple,Dharwad,61,40,Available
+Organic Fuji Apple,Bijapur,135,40,Available
+Organic Grape Tomatoes,Gokak,46,40,Available
+Organic Grape Tomatoes,Belgaum,39,40,Reorder Required
+Organic Grape Tomatoes,Hubli,103,40,Available
+Organic Grape Tomatoes,Dharwad,97,40,Available
+Organic Grape Tomatoes,Bijapur,25,40,Reorder Required

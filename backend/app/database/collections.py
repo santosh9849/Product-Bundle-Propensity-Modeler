@@ -1,0 +1,6 @@
+USERS_COLLECTION = "users"
+DATASETS_COLLECTION = "datasets"
+ANALYSES_COLLECTION = "analyses"
+ASSOCIATION_RULES_COLLECTION = "association_rules"
+INVENTORY_COLLECTION = "inventory_items"
+AUDIT_LOGS_COLLECTION = "audit_logs"

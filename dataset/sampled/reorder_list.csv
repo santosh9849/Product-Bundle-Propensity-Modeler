@@ -1,0 +1,23 @@
+Product,Warehouse,Stock,Reorder_Level,Status
+Banana,Gokak,17,40,Reorder Required
+Bag of Organic Bananas,Belgaum,17,40,Reorder Required
+Bag of Organic Bananas,Dharwad,34,40,Reorder Required
+Bag of Organic Bananas,Bijapur,18,40,Reorder Required
+Organic Baby Spinach,Hubli,23,40,Reorder Required
+Organic Hass Avocado,Hubli,31,40,Reorder Required
+Large Lemon,Belgaum,37,40,Reorder Required
+Large Lemon,Hubli,18,40,Reorder Required
+Organic Whole Milk,Gokak,14,40,Reorder Required
+Organic Raspberries,Gokak,28,40,Reorder Required
+Organic Raspberries,Bijapur,14,40,Reorder Required
+Strawberries,Belgaum,33,40,Reorder Required
+Organic Yellow Onion,Gokak,11,40,Reorder Required
+Organic Yellow Onion,Hubli,27,40,Reorder Required
+Organic Zucchini,Dharwad,16,40,Reorder Required
+Organic Blueberries,Belgaum,32,40,Reorder Required
+Organic Blueberries,Dharwad,23,40,Reorder Required
+Apple Honeycrisp Organic,Hubli,37,40,Reorder Required
+Cucumber Kirby,Hubli,28,40,Reorder Required
+Organic Lemon,Belgaum,19,40,Reorder Required
+Organic Grape Tomatoes,Belgaum,39,40,Reorder Required
+Organic Grape Tomatoes,Bijapur,25,40,Reorder Required
