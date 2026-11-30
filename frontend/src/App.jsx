@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
 import AdminLayout from './layouts/AdminLayout';
@@ -9,6 +9,8 @@ import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
+import ConsumerDashboard from './pages/ConsumerDashboard';
+import AlgorithmComparison from './pages/AlgorithmComparison';
 import Profile from './pages/Profile';
 
 import DatasetUpload from './pages/datasets/DatasetUpload';
@@ -45,6 +47,8 @@ export default function App() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/consumer" element={<ConsumerDashboard />} />
+        <Route path="/algorithms/comparison" element={<AlgorithmComparison />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/datasets/upload" element={<DatasetUpload />} />
         <Route path="/datasets/:id/preview" element={<DatasetPreview />} />

@@ -1,8 +1,9 @@
-from fastapi import HTTPException, status
+﻿from fastapi import HTTPException, status
 
 ROLE_CUSTOMER = "customer"
+ROLE_OWNER = "owner"
 ROLE_ADMIN = "admin"
-VALID_ROLES = {ROLE_CUSTOMER, ROLE_ADMIN}
+VALID_ROLES = {ROLE_CUSTOMER, ROLE_OWNER, ROLE_ADMIN}
 
 
 def ensure_admin(user: dict) -> None:

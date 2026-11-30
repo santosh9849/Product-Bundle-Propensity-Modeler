@@ -1,4 +1,4 @@
-import sys
+﻿import sys
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -16,7 +16,7 @@ from app.database.connection import (
     check_mongo_health,
 )
 from app.database.indexes import create_indexes
-from app.api.routes import auth, users, admin, datasets, analyses, recommendations, analytics
+from app.api.routes import auth, users, admin, datasets, analyses, recommendations, analytics, consumer, algorithms
 
 
 @asynccontextmanager
@@ -58,6 +58,8 @@ app.include_router(datasets.router, prefix=settings.API_V1_PREFIX)
 app.include_router(analyses.router, prefix=settings.API_V1_PREFIX)
 app.include_router(recommendations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(analytics.router, prefix=settings.API_V1_PREFIX)
+app.include_router(consumer.router, prefix=settings.API_V1_PREFIX)
+app.include_router(algorithms.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/", tags=["Health"])

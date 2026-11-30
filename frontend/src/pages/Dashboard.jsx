@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, Sparkles, DollarSign, AlertTriangle, Upload, ArrowUpRight } from 'lucide-react';
+import { ShoppingBag, Sparkles, DollarSign, AlertTriangle, Upload, ArrowUpRight, TrendingUp } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import analyticsService from '../services/analyticsService';
 import datasetService from '../services/datasetService';
@@ -51,23 +51,35 @@ export default function Dashboard() {
   const monthlyChart = overview?.monthly_demand || [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <main className="bp-page-shell">
+      <div className="bp-panel flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Business Analytics Overview</h1>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+            <TrendingUp className="h-3.5 w-3.5" /> Owner Intelligence Workspace
+          </span>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">Business Analytics Overview</h1>
           <p className="text-sm text-slate-500">Live metrics computed dynamically from your processed datasets</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {datasets.length > 0 && (
-            <select value={selectedDatasetId} onChange={handleDatasetChange} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:outline-none">
+            <select
+              value={selectedDatasetId}
+              onChange={handleDatasetChange}
+              className="rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-medium text-slate-700 transition focus:border-indigo-500 focus:bg-white focus:outline-none"
+            >
               <option value="">Latest Processed Dataset</option>
               {datasets.map((ds) => (
-                <option key={ds.id || ds._id} value={ds.id || ds._id}>{ds.original_filename} ({ds.dataset_type})</option>
+                <option key={ds.id || ds._id} value={ds.id || ds._id}>
+                  {ds.original_filename} ({ds.dataset_type})
+                </option>
               ))}
             </select>
           )}
-          <Link to="/datasets/upload" className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+          <Link
+            to="/datasets/upload"
+            className="bp-btn-primary"
+          >
             <Upload className="h-4 w-4" /> Upload Dataset
           </Link>
         </div>
@@ -76,13 +88,18 @@ export default function Dashboard() {
       <ErrorMessage message={error} onRetry={() => loadData(selectedDatasetId)} />
 
       {!overview?.has_data ? (
-        <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-12 text-center">
-          <Sparkles className="mx-auto h-10 w-10 text-indigo-500" />
+        <div className="bp-card border-2 border-dashed border-slate-300 p-12 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <Sparkles className="h-6 w-6" />
+          </div>
           <h2 className="mt-4 text-lg font-bold text-slate-900">No Processed Datasets Yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
             Upload a transaction, retail, or inventory CSV/Excel file to generate real-time product bundles, revenue trends, and stock reorder alerts.
           </p>
-          <Link to="/datasets/upload" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+          <Link
+            to="/datasets/upload"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+          >
             Upload Your First Dataset <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
@@ -96,11 +113,16 @@ export default function Dashboard() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900">Monthly Revenue Trend</h2>
+            <div className="bp-panel">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Monthly Revenue Trend</h2>
+                  <p className="text-xs text-slate-500">Revenue trajectory across recorded billing periods</p>
+                </div>
                 {summary.highest_demand_month && (
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Peak: {summary.highest_demand_month}</span>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-700">
+                    Peak: {summary.highest_demand_month}
+                  </span>
                 )}
               </div>
               {monthlyChart.length === 0 ? (
@@ -110,32 +132,46 @@ export default function Dashboard() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={monthlyChart}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
+                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <YAxis tick={{ fontSize: 12, fill: '#475569' }} />
                       <Tooltip formatter={(val) => formatCurrency(val, currency)} />
-                      <Bar dataKey="total_revenue" name="Revenue" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="total_revenue" name="Revenue" fill="#4f46e5" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="bp-panel">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900">Top Recommended Bundles</h2>
-                <Link to="/recommendations/bundles" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">View all &rarr;</Link>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Top Recommended Bundles</h2>
+                  <p className="text-xs text-slate-500">Highest-lift co-purchase combinations</p>
+                </div>
+                <Link to="/recommendations/bundles" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                  View all &rarr;
+                </Link>
               </div>
               {topBundles.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-500">No association rules generated for the active dataset yet.</p>
               ) : (
                 <div className="space-y-3">
                   {topBundles.slice(0, 5).map((rule, idx) => (
-                    <div key={rule.id || idx} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-3">
+                    <div
+                      key={rule.id || idx}
+                      className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
+                    >
                       <div className="pr-3">
-                        <p className="text-sm font-semibold text-slate-900">{rule.antecedents?.join(', ')} + {rule.consequents?.join(', ')}</p>
-                        <p className="text-xs text-slate-500">Confidence: {formatPercent(rule.confidence)} | Support: {formatPercent(rule.support)}</p>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {rule.antecedents?.join(', ')} + {rule.consequents?.join(', ')}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Confidence: {formatPercent(rule.confidence)} | Support: {formatPercent(rule.support)}
+                        </p>
                       </div>
-                      <span className="shrink-0 rounded-md bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-700">{Number(rule.lift).toFixed(2)}x Lift</span>
+                      <span className="shrink-0 rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-700">
+                        {Number(rule.lift).toFixed(2)}x Lift
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -144,6 +180,6 @@ export default function Dashboard() {
           </div>
         </>
       )}
-    </div>
+    </main>
   );
 }

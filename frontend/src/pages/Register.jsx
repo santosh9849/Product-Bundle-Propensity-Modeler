@@ -4,6 +4,22 @@ import { BarChart3 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ErrorMessage from '../components/ErrorMessage';
 
+function formatRegisterError(err) {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item) => item?.msg || (typeof item === 'string' ? item : JSON.stringify(item)))
+      .join(' | ');
+  }
+  if (!err?.response) {
+    return 'Cannot reach backend server at http://127.0.0.1:8000. Make sure uvicorn is running and MongoDB is connected.';
+  }
+  return err?.message || 'Registration failed. Please check your details.';
+}
+
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -11,12 +27,16 @@ export default function Register() {
   const [form, setForm] = useState({
     full_name: '',
     business_name: '',
+    address: '',
     email: '',
+    role: 'owner',
     password: '',
     confirm_password: '',
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const isCustomer = form.role === 'customer';
 
   const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
@@ -28,15 +48,18 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await register({
+      const res = await register({
         full_name: form.full_name,
-        business_name: form.business_name || null,
+        business_name: isCustomer ? null : (form.business_name || null),
+        address: isCustomer ? (form.address || null) : null,
         email: form.email,
+        role: form.role,
         password: form.password,
       });
-      navigate('/dashboard');
+      const loggedRole = res?.user?.role || form.role;
+      navigate(loggedRole === 'customer' ? '/consumer' : '/dashboard');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Registration failed. Please check your details.');
+      setError(formatRegisterError(err));
     } finally {
       setSubmitting(false);
     }
@@ -50,23 +73,80 @@ export default function Register() {
             <BarChart3 className="h-6 w-6" />
           </Link>
           <h1 className="mt-4 text-2xl font-bold text-slate-900">Create your account</h1>
-          <p className="mt-1 text-sm text-slate-500">Start analyzing datasets and discovering product bundles</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {isCustomer
+              ? 'Discover personalized product bundles and recommendations'
+              : 'Start analyzing datasets and discovering product bundles'}
+          </p>
         </div>
 
         <ErrorMessage message={error} />
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
+            <label className="block text-sm font-medium text-slate-700">Account Type *</label>
+            <select
+              name="role"
+              value={form.role}
+              onChange={handleChange}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            >
+              <option value="owner">Business Owner (Analytics, Profit &amp; Benchmarks)</option>
+              <option value="customer">Consumer (Personalized Recommendations &amp; Bundles)</option>
+            </select>
+          </div>
+          <div>
             <label className="block text-sm font-medium text-slate-700">Full Name *</label>
-            <input type="text" name="full_name" required value={form.full_name} onChange={handleChange} placeholder="Jane Doe" className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none" />
+            <input
+              type="text"
+              name="full_name"
+              required
+              value={form.full_name}
+              onChange={handleChange}
+              placeholder={isCustomer ? 'Sanni A' : 'Jane Doe'}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
           </div>
+
+          {!isCustomer ? (
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Business / Store Name</label>
+              <input
+                type="text"
+                name="business_name"
+                value={form.business_name}
+                onChange={handleChange}
+                placeholder="Acme Retail Co."
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Address</label>
+              <input
+                type="text"
+                name="address"
+                value={form.address}
+                onChange={handleChange}
+                placeholder="Bengaluru, Karnataka"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+          )}
+
           <div>
-            <label className="block text-sm font-medium text-slate-700">Business / Store Name</label>
-            <input type="text" name="business_name" value={form.business_name} onChange={handleChange} placeholder="Acme Retail Co." className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Work Email *</label>
-            <input type="email" name="email" required value={form.email} onChange={handleChange} placeholder="jane@company.com" className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none" />
+            <label className="block text-sm font-medium text-slate-700">
+              {isCustomer ? 'Email *' : 'Work Email *'}
+            </label>
+            <input
+              type="email"
+              name="email"
+              required
+              value={form.email}
+              onChange={handleChange}
+              placeholder={isCustomer ? 'you@gmail.com' : 'jane@company.com'}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700">Password *</label>

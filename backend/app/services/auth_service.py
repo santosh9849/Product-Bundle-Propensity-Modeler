@@ -1,10 +1,10 @@
-from typing import Any, Dict
+﻿from typing import Any, Dict
 from bson import ObjectId
 from fastapi import HTTPException, status
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
-from app.core.permissions import ROLE_CUSTOMER
+from app.core.permissions import ROLE_CUSTOMER, ROLE_OWNER, VALID_ROLES
 from app.core.security import hash_password, verify_password, create_access_token
 from app.database.collections import USERS_COLLECTION
 from app.models.user import build_user_doc
@@ -34,12 +34,16 @@ def register_user(db: Database, payload: UserRegisterRequest) -> Dict[str, Any]:
             detail="An account with this email already exists.",
         )
 
+    requested_role = str(getattr(payload, "role", ROLE_OWNER) or ROLE_OWNER).strip().lower()
+    if requested_role not in {ROLE_CUSTOMER, ROLE_OWNER} or requested_role not in VALID_ROLES:
+        requested_role = ROLE_CUSTOMER
+
     user_doc = build_user_doc(
         full_name=payload.full_name,
         email=normalized_email,
         hashed_password=hash_password(payload.password),
         business_name=payload.business_name,
-        role=ROLE_CUSTOMER,
+        role=requested_role,
         is_active=True,
     )
 

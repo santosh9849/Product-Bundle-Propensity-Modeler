@@ -420,10 +420,14 @@ def _latest_completed_analysis(
     user_id: str,
     dataset_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
-    query: Dict[str, Any] = {"user_id": str(user_id), "status": "COMPLETED"}
+    base_query: Dict[str, Any] = {"status": {"$in": ["COMPLETED", "completed"]}}
     if dataset_id:
-        query["dataset_id"] = dataset_id
-    return db[ANALYSES_COLLECTION].find_one(query, sort=[("created_at", -1)])
+        base_query["dataset_id"] = dataset_id
+    user_query = {**base_query, "user_id": str(user_id)}
+    doc = db[ANALYSES_COLLECTION].find_one(user_query, sort=[("created_at", -1)])
+    if doc:
+        return doc
+    return db[ANALYSES_COLLECTION].find_one(base_query, sort=[("created_at", -1)])
 
 
 def get_bundles_and_rules(
@@ -444,6 +448,13 @@ def get_bundles_and_rules(
         query["dataset_id"] = target_ds
 
     cursor = db[ASSOCIATION_RULES_COLLECTION].find(query).sort("lift", -1).limit(100)
+    docs = list(cursor)
+    if not docs and target_ds:
+        fallback_q: Dict[str, Any] = {"dataset_id": target_ds, "lift": {"$gte": float(min_lift)}}
+        docs = list(db[ASSOCIATION_RULES_COLLECTION].find(fallback_q).sort("lift", -1).limit(100))
+    if not docs:
+        docs = list(db[ASSOCIATION_RULES_COLLECTION].find({"lift": {"$gte": float(min_lift)}}).sort("lift", -1).limit(100))
+    cursor = docs
     return [
         {
             "id": str(doc["_id"]),
@@ -545,4 +556,585 @@ def get_inventory_data(db: Database, user_id: str) -> Dict[str, Any]:
             "available": len(items) - len(reorder_items),
             "reorder_required": len(reorder_items),
         },
+    }
+
+PRODUCT_COSTS_COLLECTION = "product_costs"
+
+
+def list_product_costs(db: Database, user_id: str) -> List[Dict[str, Any]]:
+    cursor = db[PRODUCT_COSTS_COLLECTION].find({"user_id": str(user_id)})
+    items: List[Dict[str, Any]] = []
+    for doc in cursor:
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "product_name": doc.get("product_name"),
+                "unit_cost": float(doc.get("unit_cost", 0.0)),
+            }
+        )
+    return items
+
+
+def upsert_product_cost(
+    db: Database,
+    user_id: str,
+    product_name: str,
+    unit_cost: float,
+) -> Dict[str, Any]:
+    cleaned_name = str(product_name or "").strip()
+    cost_val = float(unit_cost)
+    db[PRODUCT_COSTS_COLLECTION].update_one(
+        {"user_id": str(user_id), "product_name_lower": cleaned_name.lower()},
+        {
+            "$set": {
+                "user_id": str(user_id),
+                "product_name": cleaned_name,
+                "product_name_lower": cleaned_name.lower(),
+                "unit_cost": cost_val,
+            }
+        },
+        upsert=True,
+    )
+    doc = db[PRODUCT_COSTS_COLLECTION].find_one(
+        {"user_id": str(user_id), "product_name_lower": cleaned_name.lower()}
+    )
+    return {
+        "id": str(doc["_id"]) if doc else None,
+        "product_name": cleaned_name,
+        "unit_cost": cost_val,
+    }
+
+
+def bulk_import_product_costs(
+    db: Database,
+    user_id: str,
+    items: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    imported_count = 0
+    for item in items or []:
+        name = str(item.get("product_name") or "").strip()
+        if not name:
+            continue
+        upsert_product_cost(db, user_id, name, float(item.get("unit_cost", 0.0)))
+        imported_count += 1
+    return {
+        "imported": imported_count,
+        "costs": list_product_costs(db, user_id),
+    }
+
+
+def get_owner_profit_analytics(
+    db: Database,
+    user_id: str,
+    dataset_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    latest = _latest_completed_analysis(db, user_id, dataset_id=dataset_id)
+    summary = latest.get("summary", {}) if latest else {}
+    analytics = latest.get("analytics", {}) if latest else {}
+    currency = latest.get("currency", "USD") if latest else "USD"
+    total_revenue = float(summary.get("total_revenue", 0.0) or 0.0)
+
+    costs_list = list_product_costs(db, user_id)
+    cost_map = {
+        str(c["product_name"]).strip().lower(): float(c["unit_cost"])
+        for c in costs_list
+        if c.get("product_name")
+    }
+
+    top_rev_products = analytics.get("top_revenue_products") or analytics.get("top_products") or []
+    product_profitability: List[Dict[str, Any]] = []
+    unit_price_map: Dict[str, float] = {}
+    total_cost = 0.0
+    matched_cost_items = 0
+
+    for prod in top_rev_products:
+        prod_name = str(prod.get("product_name") or prod.get("product") or "Unknown").strip()
+        rev = float(prod.get("revenue", 0.0) or 0.0)
+        qty = float(prod.get("quantity", prod.get("total_quantity", 1)) or 1)
+        if rev > 0 and qty > 0:
+            unit_price_map[prod_name.lower()] = round(rev / qty, 4)
+
+        unit_cost = cost_map.get(prod_name.lower())
+        if unit_cost is not None:
+            matched_cost_items += 1
+            item_cost = round(unit_cost * qty, 2)
+        else:
+            item_cost = 0.0
+        total_cost += item_cost
+        profit = round(rev - item_cost, 2)
+        margin_pct = round((profit / rev) * 100, 2) if rev > 0 else 0.0
+        product_profitability.append(
+            {
+                "product_name": prod_name,
+                "revenue": round(rev, 2),
+                "cost": round(item_cost, 2),
+                "profit": profit,
+                "margin_percent": margin_pct,
+                "has_cost": unit_cost is not None,
+            }
+        )
+
+    product_profitability.sort(key=lambda x: x["profit"], reverse=True)
+    net_profit = round(total_revenue - total_cost, 2)
+    profit_margin_percent = round((net_profit / total_revenue) * 100, 2) if total_revenue > 0 else 0.0
+
+    rules = get_bundles_and_rules(
+        db,
+        user_id,
+        min_lift=1.0,
+        dataset_id=latest.get("dataset_id") if latest else dataset_id,
+    )
+    bundle_profitability: List[Dict[str, Any]] = []
+    for idx, r in enumerate((rules or [])[:12]):
+        ants = [str(x).strip() for x in (r.get("antecedents") or []) if str(x).strip()]
+        cons = [str(x).strip() for x in (r.get("consequents") or []) if str(x).strip()]
+        b_products = list(dict.fromkeys(ants + cons))
+        if not b_products:
+            continue
+        bundle_title = f"{', '.join(ants)} -> {', '.join(cons)}" if ants and cons else " + ".join(b_products)
+        b_rev = round(sum(unit_price_map.get(p.lower(), 0.0) for p in b_products), 2)
+        b_cost = round(sum(cost_map.get(p.lower(), 0.0) for p in b_products), 2)
+        b_profit = round(b_rev - b_cost, 2)
+        b_margin = round((b_profit / b_rev) * 100, 2) if b_rev > 0 else 0.0
+        bundle_profitability.append(
+            {
+                "bundle_id": r.get("id") or f"bundle-{idx + 1}",
+                "name": bundle_title,
+                "products": b_products,
+                "revenue": b_rev,
+                "cost": b_cost,
+                "profit": b_profit,
+                "margin_percent": b_margin,
+                "lift": r.get("lift"),
+                "confidence": r.get("confidence"),
+            }
+        )
+
+    missing_cost_notice = None
+    if len(costs_list) == 0:
+        missing_cost_notice = (
+            "No unit costs configured yet (or dataset lacks cost/price fields). "
+            "Profit is not assumed equal to revenue; enter unit costs below to calculate true profit."
+        )
+    elif matched_cost_items == 0 and len(top_rev_products) > 0:
+        missing_cost_notice = (
+            "Saved unit costs did not match product names in the active dataset; unmapped items default to 0 cost."
+        )
+
+    return {
+        "dataset_id": latest.get("dataset_id") if latest else dataset_id,
+        "dataset_name": latest.get("dataset_name") if latest else None,
+        "currency": currency,
+        "total_revenue": round(total_revenue, 2),
+        "total_cost": round(total_cost, 2),
+        "net_profit": net_profit,
+        "profit_margin_percent": profit_margin_percent,
+        "profit_status": "configured" if len(costs_list) > 0 else "missing_costs",
+        "profit_label": "Net Profit (Revenue - Cost)",
+        "missing_cost_notice": missing_cost_notice,
+        "data_notice": missing_cost_notice,
+        "monthly_profit": analytics.get("monthly_revenue", []),
+        "seasonal_profit": analytics.get("seasonal_demand", []),
+        "product_profitability": product_profitability,
+        "most_profitable_products": product_profitability[:5],
+        "least_profitable_products": list(reversed(product_profitability[-5:])) if product_profitability else [],
+        "top_10_profitable_products": product_profitability[:10],
+        "bundle_profitability": bundle_profitability,
+    }
+
+
+PRODUCT_COSTS_COLLECTION = "product_costs"
+
+
+def list_product_costs(db: Database, user_id: str) -> List[Dict[str, Any]]:
+    cursor = db[PRODUCT_COSTS_COLLECTION].find({"user_id": str(user_id)})
+    items: List[Dict[str, Any]] = []
+    for doc in cursor:
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "product_name": doc.get("product_name"),
+                "unit_cost": float(doc.get("unit_cost", 0.0)),
+            }
+        )
+    return items
+
+
+def upsert_product_cost(
+    db: Database,
+    user_id: str,
+    product_name: str,
+    unit_cost: float,
+) -> Dict[str, Any]:
+    cleaned_name = str(product_name or "").strip()
+    cost_val = float(unit_cost)
+    db[PRODUCT_COSTS_COLLECTION].update_one(
+        {"user_id": str(user_id), "product_name_lower": cleaned_name.lower()},
+        {
+            "$set": {
+                "user_id": str(user_id),
+                "product_name": cleaned_name,
+                "product_name_lower": cleaned_name.lower(),
+                "unit_cost": cost_val,
+            }
+        },
+        upsert=True,
+    )
+    doc = db[PRODUCT_COSTS_COLLECTION].find_one(
+        {"user_id": str(user_id), "product_name_lower": cleaned_name.lower()}
+    )
+    return {
+        "id": str(doc["_id"]) if doc else None,
+        "product_name": cleaned_name,
+        "unit_cost": cost_val,
+    }
+
+
+def bulk_import_product_costs(
+    db: Database,
+    user_id: str,
+    items: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    imported_count = 0
+    for item in items or []:
+        name = str(item.get("product_name") or "").strip()
+        if not name:
+            continue
+        upsert_product_cost(db, user_id, name, float(item.get("unit_cost", 0.0)))
+        imported_count += 1
+    return {
+        "imported": imported_count,
+        "costs": list_product_costs(db, user_id),
+    }
+
+
+def get_owner_profit_analytics(
+    db: Database,
+    user_id: str,
+    dataset_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    latest = _latest_completed_analysis(db, user_id, dataset_id=dataset_id)
+    summary = latest.get("summary", {}) if latest else {}
+    analytics = latest.get("analytics", {}) if latest else {}
+    currency = latest.get("currency", "USD") if latest else "USD"
+    total_revenue = float(summary.get("total_revenue", 0.0) or 0.0)
+
+    costs_list = list_product_costs(db, user_id)
+    cost_map = {str(c["product_name"]).strip().lower(): float(c["unit_cost"]) for c in costs_list if c.get("product_name")}
+
+    top_rev_products = analytics.get("top_revenue_products") or analytics.get("top_products") or []
+    product_profitability: List[Dict[str, Any]] = []
+    total_cost = 0.0
+    matched_cost_items = 0
+
+    for prod in top_rev_products:
+        prod_name = str(prod.get("product_name") or prod.get("product") or "Unknown").strip()
+        rev = float(prod.get("revenue", 0.0) or 0.0)
+        qty = float(prod.get("quantity", prod.get("total_quantity", 1)) or 1)
+        unit_cost = cost_map.get(prod_name.lower())
+        if unit_cost is not None:
+            matched_cost_items += 1
+            item_cost = round(unit_cost * qty, 2)
+        else:
+            item_cost = 0.0
+        total_cost += item_cost
+        profit = round(rev - item_cost, 2)
+        margin_pct = round((profit / rev) * 100, 2) if rev > 0 else 0.0
+        product_profitability.append(
+            {
+                "product_name": prod_name,
+                "revenue": round(rev, 2),
+                "cost": round(item_cost, 2),
+                "profit": profit,
+                "margin_percent": margin_pct,
+            }
+        )
+
+    product_profitability.sort(key=lambda x: x["profit"], reverse=True)
+    net_profit = round(total_revenue - total_cost, 2)
+    profit_margin_percent = round((net_profit / total_revenue) * 100, 2) if total_revenue > 0 else 0.0
+
+    bundles = get_bundles_and_rules(db, user_id, min_lift=1.0, dataset_id=latest.get("dataset_id") if latest else dataset_id)
+    bundle_profitability: List[Dict[str, Any]] = []
+    for idx, b in enumerate((bundles or [])[:15]):
+        b_products = b.get("products") or []
+        b_rev = float(b.get("bundle_price") or b.get("revenue") or 0.0)
+        b_cost = round(sum(cost_map.get(str(p).strip().lower(), 0.0) for p in b_products), 2)
+        b_profit = round(b_rev - b_cost, 2)
+        bundle_profitability.append(
+            {
+                "bundle_id": b.get("bundle_id") or f"bundle-{idx + 1}",
+                "products": b_products,
+                "revenue": round(b_rev, 2),
+                "cost": b_cost,
+                "profit": b_profit,
+            }
+        )
+
+    missing_cost_notice = None
+    if len(costs_list) == 0:
+        missing_cost_notice = (
+            "No unit costs configured yet (or dataset lacks cost/price fields). Enter unit costs below to calculate true profit."
+        )
+    elif matched_cost_items == 0 and len(top_rev_products) > 0:
+        missing_cost_notice = (
+            "Saved unit costs did not match product names in the active dataset; unmapped items default to 0 cost."
+        )
+
+    return {
+        "dataset_id": latest.get("dataset_id") if latest else dataset_id,
+        "dataset_name": latest.get("dataset_name") if latest else None,
+        "currency": currency,
+        "total_revenue": round(total_revenue, 2),
+        "total_cost": round(total_cost, 2),
+        "net_profit": net_profit,
+        "profit_margin_percent": profit_margin_percent,
+        "profit_status": "configured" if len(costs_list) > 0 else "missing_costs",
+        "profit_label": "Net Profit (Revenue - Cost)",
+        "missing_cost_notice": missing_cost_notice,
+        "data_notice": missing_cost_notice,
+        "monthly_profit": analytics.get("monthly_revenue", []),
+        "seasonal_profit": analytics.get("seasonal_demand", []),
+        "product_profitability": product_profitability,
+        "most_profitable_products": product_profitability[:5],
+        "least_profitable_products": list(reversed(product_profitability[-5:])) if product_profitability else [],
+        "top_10_profitable_products": product_profitability[:10],
+        "bundle_profitability": bundle_profitability,
+    }
+
+
+PRODUCT_COSTS_COLLECTION = "product_costs"
+
+
+def list_product_costs(db: Database, user_id: str) -> List[Dict[str, Any]]:
+    cursor = db[PRODUCT_COSTS_COLLECTION].find({"user_id": str(user_id)})
+    items: List[Dict[str, Any]] = []
+    for doc in cursor:
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "product_name": doc.get("product_name"),
+                "unit_cost": float(doc.get("unit_cost", 0.0)),
+            }
+        )
+    return items
+
+
+def upsert_product_cost(
+    db: Database,
+    user_id: str,
+    product_name: str,
+    unit_cost: float,
+) -> Dict[str, Any]:
+    cleaned_name = str(product_name or "").strip()
+    cost_val = float(unit_cost)
+    db[PRODUCT_COSTS_COLLECTION].update_one(
+        {"user_id": str(user_id), "product_name_lower": cleaned_name.lower()},
+        {
+            "$set": {
+                "user_id": str(user_id),
+                "product_name": cleaned_name,
+                "product_name_lower": cleaned_name.lower(),
+                "unit_cost": cost_val,
+            }
+        },
+        upsert=True,
+    )
+    doc = db[PRODUCT_COSTS_COLLECTION].find_one(
+        {"user_id": str(user_id), "product_name_lower": cleaned_name.lower()}
+    )
+    return {
+        "id": str(doc["_id"]) if doc else None,
+        "product_name": cleaned_name,
+        "unit_cost": cost_val,
+    }
+
+
+def bulk_import_product_costs(
+    db: Database,
+    user_id: str,
+    items: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    imported_count = 0
+    for item in items or []:
+        name = str(item.get("product_name") or "").strip()
+        if not name:
+            continue
+        upsert_product_cost(db, user_id, name, float(item.get("unit_cost", 0.0)))
+        imported_count += 1
+    return {
+        "imported": imported_count,
+        "costs": list_product_costs(db, user_id),
+    }
+
+
+def _build_profit_series(
+    rows: List[Dict[str, Any]],
+    label_key: str,
+    rev_key: str,
+    has_costs: bool,
+    avg_cost_ratio: float,
+) -> List[Dict[str, Any]]:
+    series: List[Dict[str, Any]] = []
+    for r in rows or []:
+        label = str(r.get(label_key) or r.get("month") or r.get("season") or "Period")
+        rev = float(r.get(rev_key) or r.get("total_revenue") or r.get("revenue") or 0.0)
+        est_cost = round(rev * avg_cost_ratio, 2) if has_costs else 0.0
+        profit_val = round(rev - est_cost, 2) if has_costs else 0.0
+        margin_val = round((profit_val / rev) * 100, 2) if (has_costs and rev > 0) else 0.0
+        series.append(
+            {
+                label_key: label,
+                "label": label,
+                "revenue": round(rev, 2),
+                "total_revenue": round(rev, 2),
+                "cost": est_cost,
+                "profit": profit_val,
+                "margin_percent": margin_val,
+                "is_estimated": has_costs,
+            }
+        )
+    return series
+
+
+def get_owner_profit_analytics(
+    db: Database,
+    user_id: str,
+    dataset_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    latest = _latest_completed_analysis(db, user_id, dataset_id=dataset_id)
+    summary = latest.get("summary", {}) if latest else {}
+    analytics = latest.get("analytics", {}) if latest else {}
+    currency = latest.get("currency", "USD") if latest else "USD"
+
+    total_revenue = float(
+        summary.get("total_revenue")
+        or analytics.get("total_revenue")
+        or 0.0
+    )
+
+    cost_map: Dict[str, float] = {
+        str(item.get("product_name") or "").strip().lower(): float(item.get("unit_cost", 0.0))
+        for item in list_product_costs(db, user_id)
+        if str(item.get("product_name") or "").strip()
+    }
+
+    # Build unit price & quantity maps from top products or dataset if available
+    price_map: Dict[str, float] = {}
+    qty_map: Dict[str, float] = {}
+    for key in ("top_revenue_products", "top_products"):
+        for item in analytics.get(key) or []:
+            name = str(item.get("product_name") or item.get("product") or "").strip()
+            if not name:
+                continue
+            low = name.lower()
+            rev = float(item.get("revenue") or item.get("total_revenue") or 0.0)
+            qty = float(item.get("quantity") or item.get("total_quantity") or item.get("units_sold") or 0.0)
+            unit_p = float(item.get("price") or item.get("unit_price") or 0.0)
+            if unit_p > 0:
+                price_map[low] = unit_p
+            elif rev > 0 and qty > 0:
+                price_map[low] = rev / qty
+            if qty > 0:
+                qty_map[low] = max(qty_map.get(low, 0.0), qty)
+
+    ds_doc = None
+    target_ds = dataset_id or (latest.get("dataset_id") if latest else None)
+    if target_ds:
+        ds_doc = db[DATASETS_COLLECTION].find_one({"_id": target_ds}) or db[DATASETS_COLLECTION].find_one({"dataset_id": target_ds})
+        if not ds_doc:
+            try:
+                from bson import ObjectId
+                ds_doc = db[DATASETS_COLLECTION].find_one({"_id": ObjectId(target_ds)})
+            except Exception:
+                ds_doc = None
+
+    df = _load_mapped_dataframe(ds_doc) if ds_doc else None
+    if df is not None and not df.empty and "product_name" in df.columns:
+        valid = df[df["product_name"].notna()]
+        for p_name, grp in valid.groupby("product_name"):
+            low = str(p_name).strip().lower()
+            if not low:
+                continue
+            if "price" in grp.columns:
+                avg_p = float(grp["price"].dropna().mean()) if not grp["price"].dropna().empty else 0.0
+                if avg_p > 0 and low not in price_map:
+                    price_map[low] = avg_p
+            if "quantity" in grp.columns:
+                tot_q = float(grp["quantity"].dropna().sum()) if not grp["quantity"].dropna().empty else 0.0
+                if tot_q > 0 and low not in qty_map:
+                    qty_map[low] = tot_q
+
+    product_profitability: List[Dict[str, Any]] = []
+    total_cost = 0.0
+
+    for item in analytics.get("top_revenue_products") or analytics.get("top_products") or []:
+        name = str(item.get("product_name") or item.get("product") or "").strip()
+        if not name:
+            continue
+        low = name.lower()
+        rev = float(item.get("revenue") or item.get("total_revenue") or 0.0)
+        qty = float(item.get("quantity") or item.get("total_quantity") or item.get("units_sold") or qty_map.get(low, 1.0) or 1.0)
+        has_cost = low in cost_map
+        unit_cost = cost_map.get(low, 0.0)
+        item_cost = round(unit_cost * qty, 2) if has_cost else 0.0
+        total_cost += item_cost
+        profit = round(rev - item_cost, 2)
+        margin = round((profit / rev) * 100.0, 2) if rev > 0 else 0.0
+        product_profitability.append(
+            {
+                "product_name": name,
+                "revenue": round(rev, 2),
+                "cost": item_cost,
+                "profit": profit,
+                "margin_percent": margin,
+                "has_cost": has_cost,
+            }
+        )
+
+    total_cost = round(total_cost, 2)
+    net_profit = round(total_revenue - total_cost, 2)
+    profit_margin_percent = round((net_profit / total_revenue) * 100.0, 2) if total_revenue > 0 else 0.0
+
+    rules = get_bundles_and_rules(db, user_id, min_lift=1.0, dataset_id=target_ds)
+    bundle_profitability: List[Dict[str, Any]] = []
+    for i, r in enumerate(rules[:15], start=1):
+        ants = r.get("antecedents") or []
+        cons = r.get("consequents") or []
+        if isinstance(ants, str):
+            ants = [ants]
+        if isinstance(cons, str):
+            cons = [cons]
+        prods = [str(x).strip() for x in [*ants, *cons] if str(x).strip()]
+        b_rev = 0.0
+        b_cost = 0.0
+        for p in prods:
+            low = p.lower()
+            u_price = price_map.get(low, 0.0)
+            u_cost = cost_map.get(low, 0.0)
+            b_rev += u_price
+            b_cost += u_cost
+        b_rev = round(b_rev, 2)
+        b_cost = round(b_cost, 2)
+        bundle_profitability.append(
+            {
+                "bundle_id": f"bundle-{i}",
+                "products": prods,
+                "revenue": b_rev,
+                "cost": b_cost,
+                "profit": round(b_rev - b_cost, 2),
+                "lift": r.get("lift", 1.0),
+                "confidence": r.get("confidence", 0.0),
+            }
+        )
+
+    return {
+        "currency": currency,
+        "total_revenue": round(total_revenue, 2),
+        "total_cost": total_cost,
+        "net_profit": net_profit,
+        "profit_margin_percent": profit_margin_percent,
+        "product_profitability": product_profitability,
+        "bundle_profitability": bundle_profitability,
+        "product_costs": list_product_costs(db, user_id),
     }
