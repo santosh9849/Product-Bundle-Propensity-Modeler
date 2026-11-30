@@ -6,3 +6,5 @@
 2026-12-01 03:10:19,546 | INFO | bundle_propensity | Connected to MongoDB database 'bundle_propensity_db'.
 2026-12-01 03:11:09,130 | INFO | bundle_propensity | Connected to MongoDB database 'bundle_propensity_db'.
 2026-12-01 03:12:21,809 | INFO | bundle_propensity | Connected to MongoDB database 'bundle_propensity_db'.
+2026-12-01 04:16:16,880 | INFO | bundle_propensity | Starting Product Bundle Propensity Modeler (development)...
+2026-12-01 04:16:16,907 | INFO | bundle_propensity | Connected to MongoDB database 'bundle_propensity_db'.
