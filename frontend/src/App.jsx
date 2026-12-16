@@ -11,6 +11,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import ConsumerDashboard from './pages/ConsumerDashboard';
 import AlgorithmComparison from './pages/AlgorithmComparison';
+import AiAgent from './pages/AiAgent';
 import Profile from './pages/Profile';
 
 import DatasetUpload from './pages/datasets/DatasetUpload';
@@ -47,6 +48,7 @@ export default function App() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/agent" element={<AiAgent />} />
         <Route path="/consumer" element={<ConsumerDashboard />} />
         <Route path="/algorithms/comparison" element={<AlgorithmComparison />} />
         <Route path="/profile" element={<Profile />} />

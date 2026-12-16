@@ -1049,7 +1049,10 @@ def get_owner_profit_analytics(
             except Exception:
                 ds_doc = None
 
-    df = _load_mapped_dataframe(ds_doc) if ds_doc else None
+    try:
+        df = _load_mapped_dataframe(ds_doc) if ds_doc else None
+    except FileNotFoundError:
+        df = None
     if df is not None and not df.empty and "product_name" in df.columns:
         valid = df[df["product_name"].notna()]
         for p_name, grp in valid.groupby("product_name"):
@@ -1128,13 +1131,45 @@ def get_owner_profit_analytics(
             }
         )
 
+    has_costs = total_cost > 0 or len(cost_map) > 0
+    avg_cost_ratio = (total_cost / total_revenue) if (has_costs and total_revenue > 0) else 0.0
+    avg_cost_ratio = max(0.0, min(avg_cost_ratio, 2.0))
+
+    sorted_desc = sorted(product_profitability, key=lambda x: x.get("profit", 0.0), reverse=True)
+    sorted_asc = sorted(product_profitability, key=lambda x: x.get("profit", 0.0))
+
+    monthly_raw = analytics.get("monthly_revenue") or []
+    monthly_profit = _build_profit_series(
+        monthly_raw,
+        label_key="month",
+        rev_key="total_revenue",
+        has_costs=has_costs,
+        avg_cost_ratio=avg_cost_ratio,
+    )
+
+    seasonal_raw = analytics.get("seasonal_demand") or analytics.get("seasonal_revenue") or []
+    seasonal_profit = _build_profit_series(
+        seasonal_raw,
+        label_key="season",
+        rev_key="revenue",
+        has_costs=has_costs,
+        avg_cost_ratio=avg_cost_ratio,
+    )
+
     return {
         "currency": currency,
         "total_revenue": round(total_revenue, 2),
         "total_cost": total_cost,
         "net_profit": net_profit,
         "profit_margin_percent": profit_margin_percent,
+        "profit_status": "configured" if has_costs else "missing_costs",
+        "profit_label": "Net Profit (Revenue - Cost)",
+        "monthly_profit": monthly_profit,
+        "seasonal_profit": seasonal_profit,
         "product_profitability": product_profitability,
+        "most_profitable_products": sorted_desc[:5],
+        "least_profitable_products": sorted_asc[:5],
+        "top_10_profitable_products": sorted_desc[:10],
         "bundle_profitability": bundle_profitability,
         "product_costs": list_product_costs(db, user_id),
     }

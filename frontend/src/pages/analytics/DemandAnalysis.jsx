@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { TrendingUp, Clock, Award } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import analyticsService from '../../services/analyticsService';
+import StatCard from '../../components/StatCard';
 import DataTable from '../../components/DataTable';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorMessage from '../../components/ErrorMessage';
@@ -29,22 +39,73 @@ export default function DemandAnalysis() {
 
   const topProducts = overview?.top_products || [];
   const ordersByHour = overview?.orders_by_hour || [];
+  const peakHourEntry = [...ordersByHour].sort(
+    (a, b) => (b?.order_count ?? 0) - (a?.order_count ?? 0)
+  )[0];
 
   const columns = [
     { header: 'Product Name', accessor: 'product_name' },
-    { header: 'Purchase Frequency', accessor: 'purchase_count', render: (row) => <span className="font-semibold text-indigo-700">{formatNumber(row.purchase_count)} orders</span> },
+    {
+      header: 'Purchase Frequency',
+      accessor: 'purchase_count',
+      render: (row) => (
+        <span className="font-semibold text-indigo-700">
+          {formatNumber(row.purchase_count)} orders
+        </span>
+      ),
+    },
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Product Popularity &amp; Demand Analysis</h1>
-        <p className="text-sm text-slate-500">Most frequently purchased items and hourly customer ordering patterns</p>
-      </div>
+    <main className="bp-page-shell">
+      <header className="bp-hero-banner">
+        <span className="bp-badge-accent">
+          <TrendingUp className="h-3.5 w-3.5" /> Demand &amp; Cadence Insights
+        </span>
+        <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+          Product Popularity &amp; Demand Analysis
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Most frequently ordered catalog items and hourly transaction volume
+        </p>
+      </header>
+
       <ErrorMessage message={error} />
 
+      <section aria-label="Demand highlights" className="owner-kpi-grid-3">
+        <StatCard
+          title="Most Ordered Item"
+          value={topProducts[0]?.product_name || 'Not available'}
+          subtitle={
+            topProducts[0]
+              ? `${formatNumber(topProducts[0].purchase_count)} orders`
+              : 'No order frequency data'
+          }
+          icon={Award}
+          accent="indigo"
+        />
+        <StatCard
+          title="Peak Order Hour"
+          value={peakHourEntry?.hour != null ? `${peakHourEntry.hour}:00` : 'Not available'}
+          subtitle={
+            peakHourEntry
+              ? `${formatNumber(peakHourEntry.order_count)} orders in peak hour`
+              : 'Hourly timestamp data required'
+          }
+          icon={Clock}
+          accent="sky"
+        />
+        <StatCard
+          title="Ranked Demand SKUs"
+          value={formatNumber(topProducts.length)}
+          subtitle="Products with recorded order counts"
+          icon={TrendingUp}
+          accent="emerald"
+        />
+      </section>
+
       {ordersByHour.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <section className="bp-panel">
           <h2 className="mb-4 text-base font-bold text-slate-900">Order Volume by Hour of Day</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -53,17 +114,27 @@ export default function DemandAnalysis() {
                 <XAxis dataKey="hour" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip formatter={(val) => formatNumber(val)} />
-                <Bar dataKey="order_count" name="Orders" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="order_count"
+                  name="Orders"
+                  fill="#1e3a8a"
+                  radius={[6, 6, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </section>
       )}
 
-      <div>
-        <h2 className="mb-3 text-base font-bold text-slate-900">Most Purchased Products</h2>
-        <DataTable columns={columns} data={topProducts} searchPlaceholder="Search product popularity..." emptyMessage="No product demand records available yet." />
-      </div>
-    </div>
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-slate-900">Most Purchased Products</h2>
+        <DataTable
+          columns={columns}
+          data={topProducts}
+          searchPlaceholder="Search product popularity..."
+          emptyMessage="No product demand records available yet."
+        />
+      </section>
+    </main>
   );
 }

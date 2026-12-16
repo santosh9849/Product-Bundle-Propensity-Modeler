@@ -1,5 +1,6 @@
-﻿from pathlib import Path
-from typing import Any, Dict, Optional
+from pathlib import Path
+import time
+from typing import Any, Dict, Optional, Tuple
 from bson import ObjectId
 import pandas as pd
 from pymongo.database import Database
@@ -9,6 +10,9 @@ from modules.algorithm_benchmark import run_algorithm_benchmark
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
+_BENCHMARK_CACHE: Dict[Tuple[str, float, float], Tuple[float, Dict[str, Any]]] = {}
+_CACHE_TTL_SECONDS = 300.0
+_MAX_BENCHMARK_ROWS = 15000
 
 
 def _resolve_dataset(db: Database, user_id: str, dataset_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -49,6 +53,8 @@ def _load_df(ds_doc: Optional[Dict[str, Any]]) -> pd.DataFrame:
     if not resolved:
         return pd.DataFrame()
     df = pd.read_csv(resolved) if resolved.suffix.lower() == ".csv" else pd.read_excel(resolved)
+    if len(df) > _MAX_BENCHMARK_ROWS:
+        df = df.head(_MAX_BENCHMARK_ROWS).copy()
     df.columns = [str(c).strip() for c in df.columns]
     mapping: Dict[str, str] = ds_doc.get("column_mapping") or {}
     df = df.rename(columns={src: dst for dst, src in mapping.items() if src in df.columns})
@@ -79,8 +85,16 @@ def benchmark_algorithms_for_user(
     min_confidence: float = 0.2,
 ) -> Dict[str, Any]:
     ds_doc = _resolve_dataset(db, user_id, dataset_id=dataset_id)
+    ds_key = str((ds_doc or {}).get("_id") or dataset_id or "none")
+    cache_key = (ds_key, round(float(min_support), 6), round(float(min_confidence), 6))
+    now = time.monotonic()
+    cached = _BENCHMARK_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _CACHE_TTL_SECONDS:
+        return cached[1]
+
     df = _load_df(ds_doc)
     result = run_algorithm_benchmark(df, min_support=min_support, min_confidence=min_confidence)
     result["dataset_id"] = str(ds_doc["_id"]) if ds_doc else None
     result["dataset_name"] = (ds_doc.get("original_filename") or ds_doc.get("filename")) if ds_doc else None
+    _BENCHMARK_CACHE[cache_key] = (now, result)
     return result

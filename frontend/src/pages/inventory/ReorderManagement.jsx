@@ -40,36 +40,62 @@ export default function ReorderManagement() {
   const columns = [
     { header: 'Product', accessor: 'product_name' },
     { header: 'Warehouse', accessor: 'warehouse' },
-    { header: 'Current Stock', accessor: 'stock', render: (row) => <span className="font-bold text-red-600">{formatNumber(row.stock)}</span> },
-    { header: 'Reorder Threshold', accessor: (row) => formatNumber(row.reorder_level) },
-    { header: 'Recommended Restock Qty', accessor: 'recommended_order_qty', render: (row) => <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">+{formatNumber(row.recommended_order_qty)} units</span> },
+    {
+      header: 'Current Stock',
+      accessor: 'stock',
+      render: (row) => (
+        <span className="font-bold text-rose-700">{formatNumber(row.stock)}</span>
+      ),
+    },
+    {
+      header: 'Reorder Threshold',
+      accessor: (row) => formatNumber(row.reorder_level),
+    },
+    {
+      header: 'Recommended Restock Qty',
+      accessor: 'recommended_order_qty',
+      render: (row) => (
+        <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+          +{formatNumber(row.recommended_order_qty)} units
+        </span>
+      ),
+    },
   ];
 
   if (loading) return <LoadingSpinner message="Checking low-stock thresholds..." />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-            <AlertTriangle className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Reorder Management</h1>
-            <p className="text-sm text-slate-500">Products at or below their reorder level requiring immediate replenishment</p>
-          </div>
+    <main className="bp-page-shell">
+      <header className="bp-hero-banner flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <span className="bp-badge-accent">
+            <AlertTriangle className="h-3.5 w-3.5" /> {items.length} Replenishment Alerts
+          </span>
+          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+            Reorder Management
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Products at or below their reorder level requiring immediate replenishment
+          </p>
         </div>
         <button
           type="button"
           onClick={handleExport}
           disabled={items.length === 0}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="bp-btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Download className="h-4 w-4" /> Export CSV
         </button>
-      </div>
+      </header>
+
       <ErrorMessage message={error} />
-      <DataTable columns={columns} data={items} searchPlaceholder="Filter low-stock items..." emptyMessage="All monitored products are currently above their reorder levels." />
-    </div>
+
+      <DataTable
+        columns={columns}
+        data={items}
+        searchPlaceholder="Filter low-stock items..."
+        emptyMessage="All monitored products are currently above their reorder levels."
+      />
+    </main>
   );
 }

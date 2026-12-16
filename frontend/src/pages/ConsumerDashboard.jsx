@@ -31,7 +31,11 @@ export default function ConsumerDashboard() {
       setBundlesData(bunRes);
       setOffersData(offRes);
     } catch (err) {
-      setError(err?.response?.data?.detail || err?.message || 'Failed to load consumer recommendations.');
+      setError(
+        err?.response?.data?.detail ||
+          err?.message ||
+          'Failed to load consumer recommendations.'
+      );
     } finally {
       setLoading(false);
     }
@@ -44,13 +48,17 @@ export default function ConsumerDashboard() {
   const recommendations = recsData?.recommendations || [];
   const bundles = bundlesData?.bundles || recsData?.personalized_bundles || [];
   const purchaseHistory = recsData?.purchase_history || [];
-  const totalSpent = typeof recsData?.total_spent === 'number'
-    ? recsData.total_spent
-    : Number(
-        purchaseHistory
-          .reduce((acc, h) => acc + (typeof h?.total_cost === 'number' ? h.total_cost : 0), 0)
-          .toFixed(2)
-      );
+  const totalSpent =
+    typeof recsData?.total_spent === 'number'
+      ? recsData.total_spent
+      : Number(
+          purchaseHistory
+            .reduce(
+              (acc, h) => acc + (typeof h?.total_cost === 'number' ? h.total_cost : 0),
+              0
+            )
+            .toFixed(2)
+        );
   const catalogProducts = recsData?.products || [];
   const catalogPriceMap = useMemo(() => {
     const map = {};
@@ -64,7 +72,10 @@ export default function ConsumerDashboard() {
   const selectedTotalCost = useMemo(() => {
     return Number(
       selectedProducts
-        .reduce((sum, name) => sum + (catalogPriceMap[String(name).toLowerCase()] || 0), 0)
+        .reduce(
+          (sum, name) => sum + (catalogPriceMap[String(name).toLowerCase()] || 0),
+          0
+        )
         .toFixed(2)
     );
   }, [selectedProducts, catalogPriceMap]);
@@ -83,8 +94,7 @@ export default function ConsumerDashboard() {
     const q = searchQuery.trim().toLowerCase();
     return recommendations.filter((item) => {
       const matchesCat =
-        selectedCategory === 'All' ||
-        String(item?.category || 'General') === selectedCategory;
+        selectedCategory === 'All' || String(item?.category || 'General') === selectedCategory;
       const matchesQuery =
         !q ||
         String(item?.product_name || '').toLowerCase().includes(q) ||
@@ -98,8 +108,7 @@ export default function ConsumerDashboard() {
     const q = searchQuery.trim().toLowerCase();
     return catalogProducts.filter((item) => {
       const matchesCat =
-        selectedCategory === 'All' ||
-        String(item?.category || 'General') === selectedCategory;
+        selectedCategory === 'All' || String(item?.category || 'General') === selectedCategory;
       const matchesQuery =
         !q ||
         String(item?.product_name || '').toLowerCase().includes(q) ||
@@ -153,39 +162,50 @@ export default function ConsumerDashboard() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-slate-600">Loading your personalized recommendations...</div>;
+    return (
+      <div className="p-6 text-sm text-slate-600">
+        Loading your personalized recommendations...
+      </div>
+    );
   }
 
   return (
     <main className="mx-auto max-w-6xl bp-page-shell p-6">
-      <div className="bp-panel flex flex-wrap items-center justify-between gap-4">
+      <header className="bp-hero-banner flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <span className="bp-badge-accent">
             <Sparkles className="h-3.5 w-3.5" /> Personalized Shopper View
           </span>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">Consumer Recommendations</h1>
-          <p className="text-sm text-slate-500">
-            Welcome, {user?.full_name || user?.email || 'Shopper'}. Explore items and bundles tailored to your activity.
+          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+            Consumer Recommendations
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Welcome, {user?.full_name || user?.email || 'Shopper'}. Explore items and bundles
+            tailored to your activity.
           </p>
         </div>
         <button
           type="button"
           onClick={loadConsumerView}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+          className="bp-btn-primary"
         >
           <RefreshCw className="h-4 w-4" /> Refresh Recommendations
         </button>
-      </div>
+      </header>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700">{error}</div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700">
+          {error}
+        </div>
       )}
       {statusMsg && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-medium text-emerald-800">{statusMsg}</div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-medium text-emerald-800">
+          {statusMsg}
+        </div>
       )}
 
       <div className="bp-panel flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-52">
+        <div className="relative min-w-52 flex-1">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
           <input
             type="text"
@@ -221,13 +241,15 @@ export default function ConsumerDashboard() {
       </div>
 
       {activeProductDetail && (
-        <div className="bp-card border-indigo-200 bg-indigo-50/50 p-5 space-y-2.5">
+        <div className="bp-panel border-indigo-200 bg-indigo-50/50 space-y-2.5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                 Product Details
               </div>
-              <h2 className="text-lg font-bold text-slate-900">{activeProductDetail.product_name}</h2>
+              <h2 className="text-lg font-bold text-slate-900">
+                {activeProductDetail.product_name}
+              </h2>
             </div>
             <button
               type="button"
@@ -238,23 +260,32 @@ export default function ConsumerDashboard() {
             </button>
           </div>
           <p className="text-sm text-slate-700">
-            {activeProductDetail.explanation || 'Dataset item available in your active retail catalog.'}
+            {activeProductDetail.explanation ||
+              'Dataset item available in your active retail catalog.'}
           </p>
           <div className="flex flex-wrap gap-2.5 text-xs font-medium text-slate-800">
             {activeProductDetail.category && (
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">Category: {activeProductDetail.category}</span>
+              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                Category: {activeProductDetail.category}
+              </span>
             )}
             {typeof activeProductDetail.price === 'number' && (
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">Price: {activeProductDetail.price.toFixed(2)}</span>
+              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                Price: {activeProductDetail.price.toFixed(2)}
+              </span>
             )}
             {typeof activeProductDetail.lift === 'number' && (
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">Lift: {activeProductDetail.lift}</span>
+              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                Lift: {activeProductDetail.lift}
+              </span>
             )}
           </div>
           {relatedBundlesForDetail.length > 0 && (
             <div className="pt-1 text-xs text-slate-700">
               <span className="font-semibold">Frequently Bought With: </span>
-              {relatedBundlesForDetail.map((b) => (b.products || []).join(' + ')).join(' | ')}
+              {relatedBundlesForDetail
+                .map((b) => (b.products || []).join(' + '))
+                .join(' | ')}
             </div>
           )}
         </div>
@@ -264,15 +295,22 @@ export default function ConsumerDashboard() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">Recommended For You</h2>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-            {recsData?.has_purchase_history ? 'Personalized from purchase history' : 'Popular catalog highlights'}
+            {recsData?.has_purchase_history
+              ? 'Personalized from purchase history'
+              : 'Popular catalog highlights'}
           </span>
         </div>
         {filteredRecommendations.length === 0 ? (
-          <p className="text-sm text-slate-500">No matching recommendations for the current filter.</p>
+          <p className="text-sm text-slate-500">
+            No matching recommendations for the current filter.
+          </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {filteredRecommendations.map((item, idx) => (
-              <div key={`${item.product_name}-${idx}`} className="bp-panel bp-panel-interactive flex flex-col justify-between space-y-3">
+              <div
+                key={`${item.product_name}-${idx}`}
+                className="bp-panel flex flex-col justify-between space-y-3"
+              >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="font-semibold text-slate-900">{item.product_name}</div>
@@ -288,7 +326,9 @@ export default function ConsumerDashboard() {
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium">
                   {item.category && (
-                    <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-indigo-700">{item.category}</span>
+                    <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-indigo-700">
+                      {item.category}
+                    </span>
                   )}
                   {typeof item.price === 'number' && (
                     <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-800">
@@ -315,14 +355,18 @@ export default function ConsumerDashboard() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <ShoppingBag className="h-5 w-5 text-indigo-600" />
-          <h2 className="text-lg font-bold text-slate-900">Frequently Bought Together Bundles</h2>
+          <h2 className="text-lg font-bold text-slate-900">
+            Frequently Bought Together Bundles
+          </h2>
         </div>
         {bundles.length === 0 ? (
-          <p className="text-sm text-slate-500">No product bundles available for the active dataset.</p>
+          <p className="text-sm text-slate-500">
+            No product bundles available for the active dataset.
+          </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {bundles.map((bundle, idx) => (
-              <div key={bundle.bundle_id || idx} className="bp-panel bp-panel-interactive space-y-2">
+              <div key={bundle.bundle_id || idx} className="bp-panel space-y-2">
                 <div className="font-semibold text-slate-900">
                   {(bundle.products || []).join(' + ')}
                 </div>
@@ -356,7 +400,7 @@ export default function ConsumerDashboard() {
           <h2 className="text-lg font-bold text-slate-900">Active Offers &amp; Discounts</h2>
         </div>
         {!hasDiscounts ? (
-          <div className="bp-card p-4 text-sm text-slate-500">
+          <div className="bp-panel p-4 text-sm text-slate-500">
             No dataset-backed promotional discounts are currently listed in this dataset.
           </div>
         ) : (
@@ -401,7 +445,7 @@ export default function ConsumerDashboard() {
           </div>
 
           {selectedProducts.length > 0 && (
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3 border border-slate-200/80">
+            <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3">
               <div className="flex flex-wrap gap-2">
                 {selectedProducts.map((p) => {
                   const pPrice = catalogPriceMap[String(p).toLowerCase()];
@@ -412,7 +456,8 @@ export default function ConsumerDashboard() {
                       onClick={() => toggleProduct(p)}
                       className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-200"
                     >
-                      {p}{typeof pPrice === 'number' ? ` (${pPrice.toFixed(2)})` : ''} &times;
+                      {p}
+                      {typeof pPrice === 'number' ? ` (${pPrice.toFixed(2)})` : ''} &times;
                     </button>
                   );
                 })}
@@ -424,7 +469,7 @@ export default function ConsumerDashboard() {
           )}
 
           {filteredCatalog.length > 0 && (
-            <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1">
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
               <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Catalog Items
               </div>
@@ -436,7 +481,9 @@ export default function ConsumerDashboard() {
                     type="button"
                     onClick={() => toggleProduct(c.product_name)}
                     className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                      active ? 'bg-indigo-600 font-semibold text-white' : 'text-slate-800 hover:bg-slate-100'
+                      active
+                        ? 'bg-indigo-600 font-semibold text-white'
+                        : 'text-slate-800 hover:bg-slate-100'
                     }`}
                   >
                     <span className="truncate pr-2">{c.product_name}</span>
@@ -474,13 +521,16 @@ export default function ConsumerDashboard() {
           ) : (
             <ul className="space-y-3 text-sm">
               {purchaseHistory.map((entry, idx) => (
-                <li key={entry.purchase_id || idx} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 space-y-1">
+                <li
+                  key={entry.purchase_id || idx}
+                  className="space-y-1 rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="font-semibold text-slate-900">
                       {(entry.products || []).join(', ')}
                     </div>
                     {typeof entry.total_cost === 'number' && (
-                      <span className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-900">
+                      <span className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-900">
                         Total: {entry.total_cost.toFixed(2)}
                       </span>
                     )}

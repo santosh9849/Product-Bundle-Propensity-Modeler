@@ -20,7 +20,7 @@ WEIGHTS = {
 
 def extract_baskets_and_interactions(
     df: pd.DataFrame,
-    max_transactions: int = 2500,
+    max_transactions: int = 1500,
 ) -> Tuple[List[List[str]], Dict[str, List[str]], List[str]]:
     """
     Preprocess a DataFrame into clean baskets, optional user-item lists, and catalog items.
@@ -235,7 +235,7 @@ def _run_collaborative_filtering(
         for plist in user_items.values():
             for p in plist:
                 counts[p] += 1
-        all_items = sorted(all_items, key=lambda x: counts[x], reverse=True)[:300]
+        all_items = sorted(all_items, key=lambda x: counts[x], reverse=True)[:150]
 
     item_idx = {item: idx for idx, item in enumerate(all_items)}
     mat = np.zeros((len(unique_users), len(all_items)), dtype=np.float32)
@@ -252,8 +252,8 @@ def _run_collaborative_filtering(
             item_tx_count[it] += 1
 
     rules: List[Dict[str, Any]] = []
-    for i in range(len(all_items)):
-        for j in range(i + 1, len(all_items)):
+    for i in range(min(len(all_items), 150)):
+        for j in range(i + 1, min(len(all_items), 150)):
             sim_val = float(sim_matrix[i, j])
             if sim_val >= max(0.15, min_confidence * 0.5):
                 a, b = all_items[i], all_items[j]
@@ -435,13 +435,7 @@ def run_algorithm_benchmark(
     effective_support = min_support
     raw_runs = _execute_suite(baskets, user_items, catalog, effective_support, min_confidence)
 
-    basket_algos = [r for r in raw_runs if r["key"] in {"apriori", "fpgrowth", "eclat"}]
-    if all(r["rules_count"] == 0 for r in basket_algos) and min_support > 0.002:
-        fallback_support = min(min_support * 0.25, 0.002)
-        fallback_runs = _execute_suite(baskets, user_items, catalog, fallback_support, min_confidence)
-        if any(r["rules_count"] > 0 for r in fallback_runs if r["key"] in {"apriori", "fpgrowth", "eclat"}):
-            effective_support = round(fallback_support, 6)
-            raw_runs = fallback_runs
+    # Single pass for fast interactive benchmarking
 
     suitable_runs = [r for r in raw_runs if r["suitable"]]
     target_pool = suitable_runs if suitable_runs else raw_runs

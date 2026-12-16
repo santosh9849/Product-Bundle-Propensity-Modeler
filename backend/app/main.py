@@ -16,7 +16,7 @@ from app.database.connection import (
     check_mongo_health,
 )
 from app.database.indexes import create_indexes
-from app.api.routes import auth, users, admin, datasets, analyses, recommendations, analytics, consumer, algorithms
+from app.api.routes import auth, users, admin, datasets, analyses, recommendations, analytics, consumer, algorithms, agent
 
 
 @asynccontextmanager
@@ -60,6 +60,7 @@ app.include_router(recommendations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(analytics.router, prefix=settings.API_V1_PREFIX)
 app.include_router(consumer.router, prefix=settings.API_V1_PREFIX)
 app.include_router(algorithms.router, prefix=settings.API_V1_PREFIX)
+app.include_router(agent.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/", tags=["Health"])
@@ -79,3 +80,4 @@ def health_check():
         "environment": settings.APP_ENV,
         "database": "connected" if mongo_ok else "disconnected",
     }
+

@@ -15,6 +15,30 @@ from app.database.collections import (
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
+import time as _time
+
+_CONSUMER_CACHE: Dict[str, Tuple[float, Any]] = {}
+_CONSUMER_CACHE_TTL = 60.0
+
+
+def _cache_get(key: str) -> Optional[Any]:
+    entry = _CONSUMER_CACHE.get(key)
+    if not entry:
+        return None
+    ts, val = entry
+    if (_time.monotonic() - ts) > _CONSUMER_CACHE_TTL:
+        _CONSUMER_CACHE.pop(key, None)
+        return None
+    return val
+
+
+def _cache_set(key: str, val: Any) -> Any:
+    if len(_CONSUMER_CACHE) > 128:
+        oldest_key = next(iter(_CONSUMER_CACHE))
+        _CONSUMER_CACHE.pop(oldest_key, None)
+    _CONSUMER_CACHE[key] = (_time.monotonic(), val)
+    return val
+
 
 def _resolve_target_dataset(db: Database, user_id: str, dataset_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     if dataset_id:
@@ -174,6 +198,11 @@ def _query_rules(db: Database, ds_doc: Optional[Dict[str, Any]], min_lift: float
 def get_consumer_bundles(db: Database, current_user: Dict[str, Any], dataset_id: Optional[str] = None, min_lift: float = 1.0, limit: int = 20) -> Dict[str, Any]:
     owner_scope = str(current_user.get("owner_id") or current_user.get("_id") or "")
     ds_doc = _resolve_target_dataset(db, owner_scope, dataset_id=dataset_id)
+    ds_key = str(ds_doc["_id"]) if ds_doc else "none"
+    cache_key = f"bundles:{ds_key}:{min_lift}:{limit}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
     df = _load_dataset_frame(ds_doc)
     catalog_map = {c["product_name"].lower(): c for c in _build_product_catalog(df)}
     rules = _query_rules(db, ds_doc, min_lift)
@@ -258,7 +287,7 @@ def get_consumer_bundles(db: Database, current_user: Dict[str, Any], dataset_id:
                 "explanation": "Customers frequently purchase these products together.",
             })
 
-    return {"dataset_id": str(ds_doc["_id"]) if ds_doc else None, "bundles": bundles, "total": len(bundles)}
+    return _cache_set(cache_key, {"dataset_id": str(ds_doc["_id"]) if ds_doc else None, "bundles": bundles, "total": len(bundles)})
 
 
 def get_consumer_recommendations(db: Database, current_user: Dict[str, Any], dataset_id: Optional[str] = None, search: Optional[str] = None, limit: int = 20) -> Dict[str, Any]:

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Table } from 'lucide-react';
 import datasetService from '../../services/datasetService';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorMessage from '../../components/ErrorMessage';
@@ -33,37 +33,79 @@ export default function DatasetPreview() {
   const rows = preview?.rows || [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <main className="bp-page-shell">
+      <header className="bp-hero-banner flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dataset Preview</h1>
-          <p className="text-sm text-slate-500">Step 2 of 3 — Verify detected columns and sample rows before mapping</p>
+          <span className="bp-badge-accent">
+            <Table className="h-3.5 w-3.5" /> Step 2 of 3 ? Preview
+          </span>
+          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+            Dataset Preview
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Verify detected columns and sample rows before mapping fields
+          </p>
         </div>
-        <Link to={`/datasets/${id}/map`} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+        <Link to={`/datasets/${id}/map`} className="bp-btn-primary">
           Proceed to Column Mapping <ArrowRight className="h-4 w-4" />
         </Link>
-      </div>
+      </header>
 
       <ErrorMessage message={error} />
 
       {preview && (
         <>
-          <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-4">
-            <div><p className="text-xs text-slate-500">Filename</p><p className="mt-1 truncate text-sm font-bold text-slate-900">{preview.original_filename}</p></div>
-            <div><p className="text-xs text-slate-500">Category</p><p className="mt-1 text-sm font-bold text-indigo-600 uppercase">{preview.dataset_type}</p></div>
-            <div><p className="text-xs text-slate-500">Total Rows</p><p className="mt-1 text-sm font-bold text-slate-900">{formatNumber(preview.row_count)}</p></div>
-            <div><p className="text-xs text-slate-500">File Size</p><p className="mt-1 text-sm font-bold text-slate-900">{formatFileSize(preview.file_size_bytes)}</p></div>
+          <div className="owner-kpi-grid">
+            <div className="bp-panel p-4">
+              <p className="text-xs font-medium text-slate-500">Filename</p>
+              <p className="mt-1 truncate text-sm font-bold text-slate-900">
+                {preview.original_filename}
+              </p>
+            </div>
+            <div className="bp-panel p-4">
+              <p className="text-xs font-medium text-slate-500">Category</p>
+              <p className="mt-1 text-sm font-bold uppercase text-indigo-700">
+                {preview.dataset_type}
+              </p>
+            </div>
+            <div className="bp-panel p-4">
+              <p className="text-xs font-medium text-slate-500">Total Rows</p>
+              <p className="mt-1 text-sm font-bold text-slate-900">
+                {formatNumber(preview.row_count)}
+              </p>
+            </div>
+            <div className="bp-panel p-4">
+              <p className="text-xs font-medium text-slate-500">File Size</p>
+              <p className="mt-1 text-sm font-bold text-slate-900">
+                {formatFileSize(preview.file_size_bytes)}
+              </p>
+            </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+          <div className="bp-panel overflow-x-auto p-0">
             <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold text-slate-700 uppercase">
-                <tr>{columns.map((col) => (<th key={col} className="px-4 py-3 whitespace-nowrap">{col}</th>))}</tr>
+              <thead className="bg-slate-50 font-semibold uppercase text-slate-700">
+                <tr>
+                  {columns.map((col) => (
+                    <th key={col} className="whitespace-nowrap px-4 py-3">
+                      {col}
+                    </th>
+                  ))}
+                </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row, rIdx) => (
                   <tr key={rIdx} className="hover:bg-slate-50">
-                    {columns.map((col) => (<td key={col} className="px-4 py-2.5 whitespace-nowrap text-slate-700">{row[col] !== null && row[col] !== undefined ? String(row[col]) : '—'}</td>))}
+                    {columns.map((col) => (
+                      <td
+                        key={col}
+                        className="whitespace-nowrap px-4 py-2.5 text-slate-700"
+                      >
+                        {row[col] !== null && row[col] !== undefined
+                          ? String(row[col])
+                          : '?'}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -71,6 +113,6 @@ export default function DatasetPreview() {
           </div>
         </>
       )}
-    </div>
+    </main>
   );
 }
