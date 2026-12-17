@@ -82,10 +82,20 @@ def extract_baskets_and_interactions(
     return baskets, user_items, catalog
 
 
+_ENCODED_BASKET_CACHE: Dict[int, pd.DataFrame] = {}
+
 def _encode_sparse_basket(baskets: List[List[str]]) -> pd.DataFrame:
+    key = id(baskets)
+    cached = _ENCODED_BASKET_CACHE.get(key)
+    if cached is not None:
+        return cached
     encoder = TransactionEncoder()
     sp = encoder.fit(baskets).transform(baskets, sparse=True)
-    return pd.DataFrame.sparse.from_spmatrix(sp, columns=encoder.columns_)
+    df_out = pd.DataFrame.sparse.from_spmatrix(sp, columns=encoder.columns_)
+    if len(_ENCODED_BASKET_CACHE) > 8:
+        _ENCODED_BASKET_CACHE.clear()
+    _ENCODED_BASKET_CACHE[key] = df_out
+    return df_out
 
 
 def _rules_from_frequent_itemsets(
@@ -123,7 +133,7 @@ def _rules_from_frequent_itemsets(
 
 def _run_apriori(baskets: List[List[str]], min_support: float, min_confidence: float) -> Dict[str, Any]:
     basket_df = _encode_sparse_basket(baskets)
-    freq = apriori(basket_df, min_support=min_support, use_colnames=True, low_memory=True)
+    freq = apriori(basket_df, min_support=min_support, use_colnames=True, max_len=3, low_memory=True)
     rules = _rules_from_frequent_itemsets(freq, min_confidence=min_confidence)
     return {
         "frequent_itemsets_count": int(len(freq)) if freq is not None else 0,
@@ -133,7 +143,7 @@ def _run_apriori(baskets: List[List[str]], min_support: float, min_confidence: f
 
 def _run_fpgrowth(baskets: List[List[str]], min_support: float, min_confidence: float) -> Dict[str, Any]:
     basket_df = _encode_sparse_basket(baskets)
-    freq = fpgrowth(basket_df, min_support=min_support, use_colnames=True)
+    freq = fpgrowth(basket_df, min_support=min_support, use_colnames=True, max_len=3)
     rules = _rules_from_frequent_itemsets(freq, min_confidence=min_confidence)
     return {
         "frequent_itemsets_count": int(len(freq)) if freq is not None else 0,
