@@ -1173,3 +1173,46 @@ def get_owner_profit_analytics(
         "bundle_profitability": bundle_profitability,
         "product_costs": list_product_costs(db, user_id),
     }
+
+import time as _rev_time
+
+_REVENUE_PROFIT_CACHE = {}
+_REVENUE_PROFIT_TTL = 120.0
+
+def _cached_by_user_dataset(fn, cache_ns: str, db, user_id: str, dataset_id=None):
+    key = (cache_ns, str(user_id), str(dataset_id or ''))
+    now = _rev_time.monotonic()
+    hit = _REVENUE_PROFIT_CACHE.get(key)
+    if hit and (now - hit[0]) < _REVENUE_PROFIT_TTL:
+        return hit[1]
+    val = fn(db, user_id, dataset_id=dataset_id)
+    if len(_REVENUE_PROFIT_CACHE) > 256:
+        oldest = next(iter(_REVENUE_PROFIT_CACHE))
+        _REVENUE_PROFIT_CACHE.pop(oldest, None)
+    _REVENUE_PROFIT_CACHE[key] = (now, val)
+    return val
+
+_orig_get_revenue_analytics_data = get_revenue_analytics_data
+def get_revenue_analytics_data(db, user_id: str, dataset_id=None):
+    return _cached_by_user_dataset(_orig_get_revenue_analytics_data, 'rev', db, user_id, dataset_id=dataset_id)
+
+_orig_get_owner_profit_analytics = get_owner_profit_analytics
+def get_owner_profit_analytics(db, user_id: str, dataset_id=None):
+    return _cached_by_user_dataset(_orig_get_owner_profit_analytics, 'profit', db, user_id, dataset_id=dataset_id)
+
+_AN_LIST_CACHE = {}
+_AN_LIST_TTL = 60.0
+
+_orig_list_user_analyses = list_user_analyses
+def list_user_analyses(db, user_id: str):
+    key = str(user_id)
+    now = _rev_time.monotonic()
+    hit = _AN_LIST_CACHE.get(key)
+    if hit and (now - hit[0]) < _AN_LIST_TTL:
+        return hit[1]
+    val = _orig_list_user_analyses(db, user_id)
+    if len(_AN_LIST_CACHE) > 256:
+        oldest = next(iter(_AN_LIST_CACHE))
+        _AN_LIST_CACHE.pop(oldest, None)
+    _AN_LIST_CACHE[key] = (now, val)
+    return val

@@ -18,7 +18,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 import time as _time
 
 _CONSUMER_CACHE: Dict[str, Tuple[float, Any]] = {}
-_CONSUMER_CACHE_TTL = 60.0
+_CONSUMER_CACHE_TTL = 300.0
 
 
 def _cache_get(key: str) -> Optional[Any]:
@@ -48,7 +48,7 @@ def _resolve_target_dataset(db: Database, user_id: str, dataset_id: Optional[str
             doc = db[DATASETS_COLLECTION].find_one({"_id": dataset_id})
         if doc:
             return doc
-    latest_user_ds = db[DATASETS_COLLECTION].find_one({"user_id": user_id}, sort=[("created_at", -1)])
+    latest_user_ds = db[DATASETS_COLLECTION].find_one({"user_id": user_id, "status": "ANALYZED"}, sort=[("created_at", -1)]) or db[DATASETS_COLLECTION].find_one({"user_id": user_id}, sort=[("created_at", -1)])
     return latest_user_ds or db[DATASETS_COLLECTION].find_one({}, sort=[("created_at", -1)])
 
 
@@ -69,7 +69,7 @@ def _load_dataset_frame(dataset_doc: Optional[Dict[str, Any]]) -> Optional[pd.Da
     path = _resolve_existing_file(str(dataset_doc["stored_path"]))
     if not path:
         return None
-    df = pd.read_csv(path) if path.suffix.lower() == ".csv" else pd.read_excel(path)
+    df = pd.read_csv(path, nrows=10000) if path.suffix.lower() == ".csv" else pd.read_excel(path)
     df.columns = [str(c).strip() for c in df.columns]
     mapping: Dict[str, str] = dataset_doc.get("column_mapping") or {}
     df = df.rename(columns={src: dst for dst, src in mapping.items() if src in df.columns})
@@ -403,3 +403,18 @@ def record_consumer_purchase(db: Database, current_user: Dict[str, Any], product
         "total_cost": total_cost,
         "purchased_at": doc["purchased_at"].isoformat(),
     }
+
+
+_DF_CACHE = {}
+_DF_CACHE_TTL = 300.0
+_orig_load_dataset_frame = _load_dataset_frame
+
+def _load_dataset_frame(dataset_doc):
+    key = (str((dataset_doc or {}).get("_id") or ""), str((dataset_doc or {}).get("stored_path") or ""))
+    now = _time.monotonic()
+    hit = _DF_CACHE.get(key)
+    if hit and (now - hit[0]) < _DF_CACHE_TTL:
+        return hit[1].copy()
+    df = _orig_load_dataset_frame(dataset_doc)
+    _DF_CACHE[key] = (now, df)
+    return df.copy() if df is not None else None

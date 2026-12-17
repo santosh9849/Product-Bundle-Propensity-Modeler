@@ -33,3 +33,4 @@ backend/uploads/
 
 # Application logs
 backend/logs/*.log
+.venv311/

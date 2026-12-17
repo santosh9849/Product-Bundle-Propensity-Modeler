@@ -15,9 +15,13 @@ class AgentQueryRequest(BaseModel):
     module: Optional[str] = None
 
 
+_AGENT_CLIENT = None
+
 def _get_db():
-    client = MongoClient(settings.MONGO_URI, serverSelectionTimeoutMS=8000)
-    return client[settings.MONGO_DB_NAME]
+    global _AGENT_CLIENT
+    if _AGENT_CLIENT is None:
+        _AGENT_CLIENT = MongoClient(settings.MONGO_URI, serverSelectionTimeoutMS=8000)
+    return _AGENT_CLIENT[settings.MONGO_DB_NAME]
 
 
 def _extract_names(val: Any) -> List[str]:
@@ -373,3 +377,4 @@ def agent_health() -> Dict[str, Any]:
         }
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Database health check failed: {exc}")
+

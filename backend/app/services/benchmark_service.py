@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 import time
 from typing import Any, Dict, Optional, Tuple
 from bson import ObjectId
@@ -15,6 +15,24 @@ _CACHE_TTL_SECONDS = 300.0
 _MAX_BENCHMARK_ROWS = 15000
 
 
+def _has_transaction_and_product_cols(doc: Optional[Dict[str, Any]]) -> bool:
+    if not doc:
+        return False
+    mapping = doc.get("column_mapping") or {}
+    cols = {str(c).strip().lower() for c in (doc.get("columns") or [])}
+    cols.update(str(k).strip().lower() for k in mapping.keys())
+    cols.update(str(v).strip().lower() for v in mapping.values())
+    has_tx = any(
+        k in cols
+        for k in ("transaction_id", "order_id", "invoice", "invoiceno", "invoice_no", "basket_id")
+    )
+    has_prod = any(
+        k in cols
+        for k in ("product_name", "description", "item", "product", "product_id", "stockcode")
+    )
+    return has_tx and has_prod
+
+
 def _resolve_dataset(db: Database, user_id: str, dataset_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     if dataset_id:
         try:
@@ -23,19 +41,22 @@ def _resolve_dataset(db: Database, user_id: str, dataset_id: Optional[str] = Non
             doc = db[DATASETS_COLLECTION].find_one({"_id": dataset_id})
         if doc:
             return doc
-    latest_any = db[DATASETS_COLLECTION].find_one({}, sort=[("created_at", -1)])
-    latest_user = db[DATASETS_COLLECTION].find_one({"user_id": user_id}, sort=[("created_at", -1)])
-    if latest_user and latest_any and str(latest_user.get("_id")) != str(latest_any.get("_id")):
-        u_cols = {str(c).lower() for c in (latest_user.get("columns") or [])}
-        a_cols = {str(c).lower() for c in (latest_any.get("columns") or [])}
-        has_prod_u = any(k in u_cols for k in ("product_name", "description", "item", "product", "product_id", "stockcode"))
-        has_prod_a = any(k in a_cols for k in ("product_name", "description", "item", "product", "product_id", "stockcode"))
-        if not has_prod_u and has_prod_a:
-            return latest_any
-    return latest_user or latest_any
+
+    user_docs = list(db[DATASETS_COLLECTION].find({"user_id": user_id}).sort("created_at", -1))
+    all_docs = list(db[DATASETS_COLLECTION].find({}).sort("created_at", -1))
+
+    for pool in (user_docs, all_docs):
+        for doc in pool:
+            if doc.get("status") == "ANALYZED" and _has_transaction_and_product_cols(doc):
+                return doc
+        for doc in pool:
+            if _has_transaction_and_product_cols(doc):
+                return doc
+
+    return user_docs[0] if user_docs else (all_docs[0] if all_docs else None)
 
 
-def _resolve_existing_path(raw_path: str) -> Optional[Path]:
+def _resolve_existing_path(raw_path: str, original_filename: Optional[str] = None) -> Optional[Path]:
     p = Path(raw_path)
     candidates = [p]
     if not p.is_absolute():
@@ -43,13 +64,25 @@ def _resolve_existing_path(raw_path: str) -> Optional[Path]:
     for cand in candidates:
         if cand.exists() and cand.is_file():
             return cand
+
+    names_to_try = [p.name]
+    if original_filename and original_filename not in names_to_try:
+        names_to_try.append(original_filename)
+
+    for fname in names_to_try:
+        for base in (_BACKEND_DIR / "uploads", _PROJECT_ROOT / "uploads", _PROJECT_ROOT / "dataset"):
+            if base.exists():
+                matches = list(base.rglob(f"*{fname}"))
+                if matches:
+                    return matches[0]
     return None
 
 
 def _load_df(ds_doc: Optional[Dict[str, Any]]) -> pd.DataFrame:
     if not ds_doc or not ds_doc.get("stored_path"):
         return pd.DataFrame()
-    resolved = _resolve_existing_path(str(ds_doc["stored_path"]))
+    orig_name = ds_doc.get("original_filename") or ds_doc.get("filename")
+    resolved = _resolve_existing_path(str(ds_doc["stored_path"]), original_filename=orig_name)
     if not resolved:
         return pd.DataFrame()
     df = pd.read_csv(resolved) if resolved.suffix.lower() == ".csv" else pd.read_excel(resolved)
@@ -98,3 +131,17 @@ def benchmark_algorithms_for_user(
     result["dataset_name"] = (ds_doc.get("original_filename") or ds_doc.get("filename")) if ds_doc else None
     _BENCHMARK_CACHE[cache_key] = (now, result)
     return result
+
+_DF_CACHE = {}
+_DF_CACHE_TTL = 300.0
+_orig_load_df = _load_df
+
+def _load_df(ds_doc):
+    key = (str((ds_doc or {}).get("_id") or ""), str((ds_doc or {}).get("stored_path") or ""))
+    now = time.monotonic()
+    hit = _DF_CACHE.get(key)
+    if hit and (now - hit[0]) < _DF_CACHE_TTL:
+        return hit[1].copy()
+    df = _orig_load_df(ds_doc)
+    _DF_CACHE[key] = (now, df)
+    return df.copy()

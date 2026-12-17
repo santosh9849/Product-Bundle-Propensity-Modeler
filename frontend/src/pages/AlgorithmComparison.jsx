@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Cpu } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -28,7 +28,7 @@ export default function AlgorithmComparison() {
       setError(
         'Benchmark took too long to respond. Click Run Benchmark to retry or check backend logs.'
       );
-    }, 25000);
+    }, 120000);
     try {
       const res = await algorithmService.runBenchmark({
         minSupport: Number(sup),

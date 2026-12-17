@@ -266,3 +266,20 @@ def delete_user_dataset(
         resource_id=dataset_id,
     )
     return {"message": "Dataset deleted successfully."}
+import time as _ds_list_time
+_DS_LIST_CACHE = {}
+_DS_LIST_TTL = 60.0
+
+_orig_list_user_datasets = list_user_datasets
+def list_user_datasets(db, user_id: str):
+    key = str(user_id)
+    now = _ds_list_time.monotonic()
+    hit = _DS_LIST_CACHE.get(key)
+    if hit and (now - hit[0]) < _DS_LIST_TTL:
+        return hit[1]
+    val = _orig_list_user_datasets(db, user_id)
+    if len(_DS_LIST_CACHE) > 256:
+        oldest = next(iter(_DS_LIST_CACHE))
+        _DS_LIST_CACHE.pop(oldest, None)
+    _DS_LIST_CACHE[key] = (now, val)
+    return val
